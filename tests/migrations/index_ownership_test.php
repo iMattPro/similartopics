@@ -55,7 +55,7 @@ class index_ownership_test extends \phpbb_test_case
 			: 'pst_' . substr(hash('sha256', $oracle_canonical_name), 0, 26));
 
 		return array(
-			'mysql' => array('mysqli', 'topic_title', 'ALTER TABLE `' . TOPICS_TABLE . '` DROP INDEX `topic_title`', 'ADD FULLTEXT'),
+			'mysql' => array('mysqli', 'pst_topic_title', 'ALTER TABLE `' . TOPICS_TABLE . '` DROP INDEX `pst_topic_title`', 'ADD FULLTEXT'),
 			'postgres' => array('postgres', TOPICS_TABLE . '_english_topic_title', 'DROP INDEX "' . TOPICS_TABLE . '_english_topic_title"', 'CREATE INDEX'),
 			'mssql' => array('mssql', TOPICS_TABLE, 'DROP FULLTEXT INDEX ON ' . TOPICS_TABLE, 'CREATE FULLTEXT INDEX'),
 			'oracle' => array('oracle', $oracle_index, 'DROP INDEX "' . $oracle_index . '"', 'CREATE INDEX'),
@@ -110,6 +110,17 @@ class index_ownership_test extends \phpbb_test_case
 		$this->get_migration()->drop_owned_index();
 
 		$this->assertContains($drop_sql, $this->queries);
+		$this->assertFalse($this->config->offsetExists(driver_interface::OWNED_INDEX_CONFIG));
+	}
+
+	public function test_uninstall_preserves_mysql_index_with_ambiguous_legacy_marker()
+	{
+		$this->config[driver_interface::OWNED_INDEX_CONFIG] = 'topic_title';
+		$this->db->expects($this->never())->method('sql_query');
+		$this->db->method('get_sql_layer')->willReturn('mysqli');
+
+		$this->get_migration()->drop_owned_index();
+
 		$this->assertFalse($this->config->offsetExists(driver_interface::OWNED_INDEX_CONFIG));
 	}
 

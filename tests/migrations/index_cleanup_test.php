@@ -163,7 +163,7 @@ class index_cleanup_test extends \phpbb_test_case
 
 		$migration->add_topic_title_fulltext();
 
-		$this->assertSame('topic_title', $config[driver_interface::OWNED_INDEX_CONFIG]);
+		$this->assertSame('pst_topic_title', $config[driver_interface::OWNED_INDEX_CONFIG]);
 		$this->assertStringContainsString('ADD FULLTEXT', end($queries));
 	}
 

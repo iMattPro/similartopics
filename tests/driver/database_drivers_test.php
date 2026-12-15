@@ -621,32 +621,64 @@ class database_drivers_test extends \phpbb_test_case
 		$this->addToAssertionCount(1);
 	}
 
-	public function test_mysqli_unsupported_index_lookup_and_engine_conversion()
+	public function test_mysqli_unsupported_engine_is_preserved()
 	{
-		$queries = [];
 		$this->db->method('get_sql_layer')->willReturn('mysqli');
 		$this->db->method('sql_server_info')->willReturn('5.5.0');
 		$this->db->method('sql_escape')->willReturnArgument(0);
-		$this->db->method('sql_query')->willReturnCallback(function ($sql) use (&$queries) {
-			$queries[] = $sql;
-			return true;
-		});
-		$this->db->method('sql_fetchrow')->willReturnOnConsecutiveCalls(
-			['Engine' => 'InnoDB'],
-			['Engine' => 'InnoDB']
-		);
-		$this->db->method('sql_freeresult');
+		$this->db->expects($this->once())->method('sql_query')->with($this->stringContains('SHOW TABLE STATUS'))->willReturn(true);
+		$this->db->method('sql_fetchrow')->willReturn(['Engine' => 'InnoDB']);
 
 		$driver = new \vse\similartopics\driver\mysqli($this->db);
 		$this->assertSame([], $driver->get_fulltext_indexes());
 		$driver->create_fulltext_index();
+	}
 
-		$this->assertTrue((bool) array_filter($queries, function ($sql) {
-			return strpos($sql, 'ENGINE = MYISAM') !== false;
-		}));
-		$this->assertTrue((bool) array_filter($queries, function ($sql) {
-			return strpos($sql, 'ADD FULLTEXT') !== false;
-		}));
+	public function mysqli_fulltext_engines()
+	{
+		return [
+			'Aria' => ['Aria', '12.3.4-MariaDB'],
+			'MyISAM' => ['MyISAM', '5.5.0'],
+			'MySQL InnoDB' => ['InnoDB', '5.7.0'],
+			'MariaDB InnoDB' => ['InnoDB', '10.11.0-MariaDB'],
+		];
+	}
+
+	/**
+	 * @dataProvider mysqli_fulltext_engines
+	 */
+	public function test_mysqli_named_index_lifecycle_preserves_engine($engine, $version)
+	{
+		$this->db->method('get_sql_layer')->willReturn('mysqli');
+		$this->db->method('sql_server_info')->willReturn($version);
+		$this->db->method('sql_escape')->willReturnArgument(0);
+		$show_indexes = 'SHOW INDEX FROM `' . TOPICS_TABLE . '`';
+		$this->db->expects($this->exactly(6))->method('sql_query')->withConsecutive(
+			["SHOW TABLE STATUS LIKE '" . addcslashes(TOPICS_TABLE, '\\_%') . "'"],
+			[$show_indexes],
+			['ALTER TABLE `' . TOPICS_TABLE . '` ADD FULLTEXT INDEX `pst_topic_title_2` (`topic_title`)'],
+			[$show_indexes],
+			[$show_indexes],
+			['ALTER TABLE `' . TOPICS_TABLE . '` DROP INDEX `pst_topic_title_2`']
+		)->willReturn(true);
+
+		$existing_index = ['Key_name' => 'PST_TOPIC_TITLE', 'Index_type' => 'BTREE', 'Column_name' => 'topic_title'];
+		$owned_index = ['Key_name' => 'pst_topic_title_2', 'Index_type' => 'FULLTEXT', 'Column_name' => 'topic_title'];
+		$this->db->method('sql_fetchrow')->willReturnOnConsecutiveCalls(
+			['Engine' => $engine],
+			$existing_index, false,
+			$existing_index, $owned_index, false,
+			$existing_index, $owned_index, false
+		);
+
+		$config_key = \vse\similartopics\driver\driver_interface::OWNED_INDEX_CONFIG;
+		$driver = new \vse\similartopics\driver\mysqli($this->db, $this->config);
+		$driver->create_fulltext_index();
+		$driver->create_fulltext_index();
+
+		$this->assertSame('pst_topic_title_2', $this->config[$config_key]);
+		$driver->drop_owned_fulltext_index();
+		$this->assertFalse($this->config->offsetExists($config_key));
 	}
 
 	public function test_mysqli_myisam_is_supported()

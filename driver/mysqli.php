@@ -108,19 +108,23 @@ class mysqli implements driver_interface
 	 */
 	public function get_fulltext_indexes($column = 'topic_title', $table = TOPICS_TABLE)
 	{
+		if (!$this->is_supported())
+		{
+			return array();
+		}
+
+		return $this->find_fulltext_indexes($this->get_table_indexes($table), $column);
+	}
+
+	/**
+	 * Find indexes that cover exactly the requested column.
+	 */
+	protected function find_fulltext_indexes(array $table_indexes, $column)
+	{
 		$indexes = array();
 		$fulltext_indexes = array();
 
-		if (!$this->is_supported())
-		{
-			return $indexes;
-		}
-
-		$sql = 'SHOW INDEX
-			FROM ' . $this->db->sql_escape($table);
-		$result = $this->db->sql_query($sql);
-
-		while ($row = $this->db->sql_fetchrow($result))
+		foreach ($table_indexes as $row)
 		{
 			// Older MySQL versions didn't use Index_type, so fallback to Comment
 			$index_type = isset($row['Index_type']) ? $row['Index_type'] : $row['Comment'];
@@ -132,8 +136,6 @@ class mysqli implements driver_interface
 				$fulltext_indexes[$row['Key_name']][$sequence] = $row['Column_name'];
 			}
 		}
-
-		$this->db->sql_freeresult($result);
 
 		foreach ($fulltext_indexes as $index_name => $columns)
 		{
@@ -148,28 +150,52 @@ class mysqli implements driver_interface
 	}
 
 	/**
+	 * Read index metadata, including names already used by non-FULLTEXT indexes.
+	 */
+	protected function get_table_indexes($table)
+	{
+		$result = $this->db->sql_query('SHOW INDEX FROM ' . $this->quote_identifier($table));
+		$indexes = array();
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$indexes[] = $row;
+		}
+		$this->db->sql_freeresult($result);
+
+		return $indexes;
+	}
+
+	/**
 	 * {@inheritdoc}
 	 */
 	public function create_fulltext_index($column = 'topic_title', $table = TOPICS_TABLE)
 	{
-		if (!$this->is_fulltext($column, $table))
+		if (!$this->is_supported())
 		{
-			// First see if we need to update the table engine to support fulltext indexes
-			if (!$this->is_supported())
-			{
-				$sql = 'ALTER TABLE ' . $this->db->sql_escape($table) . ' ENGINE = MYISAM';
-				$this->db->sql_query($sql);
-				$this->set_engine();
-			}
+			return;
+		}
 
-			$sql = 'ALTER TABLE ' . $this->db->sql_escape($table) . '
-				ADD FULLTEXT (' . $this->db->sql_escape($column) . ')';
-			$this->db->sql_query($sql);
+		$table_indexes = $this->get_table_indexes($table);
+		if ($this->find_fulltext_indexes($table_indexes, $column))
+		{
+			return;
+		}
 
-			if ($this->config !== null)
-			{
-				$this->config->set(self::OWNED_INDEX_CONFIG, $column);
-			}
+		$used_names = array_column($table_indexes, 'Key_name');
+		$used_names = array_map('strtolower', $used_names);
+		$base_name = 'pst_' . substr($column, 0, 50);
+		$index_name = $base_name;
+		for ($suffix = 2; in_array(strtolower($index_name), $used_names, true); $suffix++)
+		{
+			$index_name = $base_name . '_' . $suffix;
+		}
+
+		$sql = 'ALTER TABLE ' . $this->quote_identifier($table) .
+			' ADD FULLTEXT INDEX ' . $this->quote_identifier($index_name) .
+			' (' . $this->quote_identifier($column) . ')';
+		if ($this->db->sql_query($sql) !== false && $this->config !== null)
+		{
+			$this->config->set(self::OWNED_INDEX_CONFIG, $index_name);
 		}
 	}
 
@@ -184,7 +210,8 @@ class mysqli implements driver_interface
 		}
 
 		$owned_index = $this->config[self::OWNED_INDEX_CONFIG];
-		if ($owned_index === $column && in_array($owned_index, $this->get_fulltext_indexes($column, $table), true))
+		// Older releases stored the column name even when MariaDB assigned a different index name.
+		if ($owned_index !== $column && in_array($owned_index, $this->get_fulltext_indexes($column, $table), true))
 		{
 			$this->db->sql_query('ALTER TABLE ' . $this->quote_identifier($table) .
 				' DROP INDEX ' . $this->quote_identifier($owned_index));
@@ -249,7 +276,8 @@ class mysqli implements driver_interface
 	 */
 	protected function get_table_info($table = TOPICS_TABLE)
 	{
-		$result = $this->db->sql_query("SHOW TABLE STATUS LIKE '" . $this->db->sql_escape($table) . "'");
+		$pattern = addcslashes($table, '\\_%');
+		$result = $this->db->sql_query("SHOW TABLE STATUS LIKE '" . $this->db->sql_escape($pattern) . "'");
 		$info = $this->db->sql_fetchrow($result);
 		$this->db->sql_freeresult($result);
 
@@ -277,14 +305,13 @@ class mysqli implements driver_interface
 
 	/**
 	 * Check if the database engine is supported.
-	 * FULLTEXT is supported on MyISAM, and also on InnoDB as of MySQL 5.6.4 according
-	 * to http://dev.mysql.com/doc/refman/5.6/en/innodb-storage-engine.html
+	 * FULLTEXT is supported on MyISAM, MariaDB Aria, and InnoDB as of MySQL 5.6.4.
 	 *
 	 * @return bool True if supported, false otherwise
 	 */
 	protected function supported_engine()
 	{
-		if ($this->get_engine() === 'myisam')
+		if (in_array($this->get_engine(), array('myisam', 'aria'), true))
 		{
 			return true;
 		}
