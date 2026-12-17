@@ -18,16 +18,16 @@ class oracle implements driver_interface
 	/** @var \phpbb\db\driver\driver_interface */
 	protected $db;
 
-	/** @var \phpbb\config\config|null */
+	/** @var \phpbb\config\config */
 	protected $config;
 
 	/**
 	 * Constructor
 	 *
 	 * @param \phpbb\db\driver\driver_interface $db
-	 * @param \phpbb\config\config|null $config
+	 * @param \phpbb\config\config $config
 	 */
-	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config = null)
+	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config)
 	{
 		$this->db = $db;
 		$this->config = $config;
@@ -197,10 +197,7 @@ class oracle implements driver_interface
 				PARAMETERS ('STOPLIST CTXSYS.DEFAULT_STOPLIST SYNC (ON COMMIT)')";
 			$this->db->sql_query($sql);
 
-			if ($this->config !== null)
-			{
-				$this->config->set(self::OWNED_INDEX_CONFIG, strtoupper($index_name));
-			}
+			$this->config->set(self::OWNED_INDEX_CONFIG, strtoupper($index_name));
 		}
 	}
 
@@ -209,7 +206,7 @@ class oracle implements driver_interface
 	 */
 	public function drop_owned_fulltext_index($column = 'topic_title', $table = TOPICS_TABLE)
 	{
-		if ($this->config === null || !$this->config->offsetExists(self::OWNED_INDEX_CONFIG))
+		if (!$this->config->offsetExists(self::OWNED_INDEX_CONFIG))
 		{
 			return;
 		}

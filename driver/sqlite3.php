@@ -21,16 +21,16 @@ class sqlite3 implements driver_interface
 	/** @var \phpbb\db\driver\driver_interface */
 	protected $db;
 
-	/** @var \phpbb\config\config|null */
+	/** @var \phpbb\config\config */
 	protected $config;
 
 	/**
 	 * Constructor
 	 *
 	 * @param \phpbb\db\driver\driver_interface $db
-	 * @param \phpbb\config\config|null $config Ownership config for legacy cleanup
+	 * @param \phpbb\config\config $config Ownership config for legacy cleanup
 	 */
-	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config = null)
+	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config)
 	{
 		$this->db = $db;
 		$this->config = $config;
@@ -150,7 +150,7 @@ class sqlite3 implements driver_interface
 	public function drop_owned_fulltext_index($column = 'topic_title', $table = TOPICS_TABLE)
 	{
 		// Preserve any legacy B-tree. Only discard obsolete ownership metadata.
-		if ($this->config !== null && $this->config->offsetExists(self::OWNED_INDEX_CONFIG))
+		if ($this->config->offsetExists(self::OWNED_INDEX_CONFIG))
 		{
 			$this->config->delete(self::OWNED_INDEX_CONFIG);
 		}

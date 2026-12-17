@@ -17,6 +17,17 @@ namespace vse\similartopics\core;
 class fulltext_support extends \vse\similartopics\driver\mysqli
 {
 	/**
+	 * Keep the database-only constructor used by the legacy engine lookup.
+	 *
+	 * @param \phpbb\db\driver\driver_interface $db
+	 * @param \phpbb\config\config|null $config
+	 */
+	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config = null)
+	{
+		parent::__construct($db, $config === null ? new \phpbb\config\config(array()) : $config);
+	}
+
+	/**
 	 * Check if a column is a FULLTEXT index in topics table
 	 * This has been deprecated in 1.5.0, replaced by is_fulltext()
 	 *

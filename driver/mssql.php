@@ -24,16 +24,16 @@ class mssql implements driver_interface
 	/** @var \phpbb\db\driver\driver_interface */
 	protected $db;
 
-	/** @var \phpbb\config\config|null */
+	/** @var \phpbb\config\config */
 	protected $config;
 
 	/**
 	 * Constructor
 	 *
 	 * @param \phpbb\db\driver\driver_interface $db
-	 * @param \phpbb\config\config|null $config
+	 * @param \phpbb\config\config $config
 	 */
-	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config = null)
+	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config)
 	{
 		$this->db = $db;
 		$this->config = $config;
@@ -182,10 +182,7 @@ class mssql implements driver_interface
 		if (!$this->fulltext_catalog_exists())
 		{
 			$this->db->sql_query('CREATE FULLTEXT CATALOG ' . self::FULLTEXT_CATALOG);
-			if ($this->config !== null)
-			{
-				$this->config->set(self::OWNED_CATALOG_CONFIG, self::FULLTEXT_CATALOG);
-			}
+			$this->config->set(self::OWNED_CATALOG_CONFIG, self::FULLTEXT_CATALOG);
 		}
 
 		// Create fulltext index
@@ -195,11 +192,8 @@ class mssql implements driver_interface
 			ON " . self::FULLTEXT_CATALOG;
 		$this->db->sql_query($sql);
 
-		if ($this->config !== null)
-		{
-			// SQL Server identifies its full-text index by indexed table.
-			$this->config->set(self::OWNED_INDEX_CONFIG, $table);
-		}
+		// SQL Server identifies its full-text index by indexed table.
+		$this->config->set(self::OWNED_INDEX_CONFIG, $table);
 	}
 
 	/**
@@ -207,11 +201,6 @@ class mssql implements driver_interface
 	 */
 	public function drop_owned_fulltext_index($column = 'topic_title', $table = TOPICS_TABLE)
 	{
-		if ($this->config === null)
-		{
-			return;
-		}
-
 		if ($this->config->offsetExists(self::OWNED_INDEX_CONFIG))
 		{
 			if ($this->config[self::OWNED_INDEX_CONFIG] === $table)

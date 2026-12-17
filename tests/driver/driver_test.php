@@ -51,14 +51,7 @@ class driver_test extends \phpbb_database_test_case
 		foreach ($drivers as $driver)
 		{
 			$class = "\\vse\\similartopics\\driver\\$driver";
-			if ($driver === 'postgres')
-			{
-				$services['vse.similartopics.driver.' . $driver] = new $class($this->db, $this->config);
-			}
-			else
-			{
-				$services['vse.similartopics.driver.' . $driver] = new $class($this->db);
-			}
+			$services['vse.similartopics.driver.' . $driver] = new $class($this->db, $this->config);
 		}
 
 		$this->manager = new \vse\similartopics\driver\manager($services);

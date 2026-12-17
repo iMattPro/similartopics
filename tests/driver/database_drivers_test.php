@@ -120,7 +120,7 @@ class database_drivers_test extends \phpbb_test_case
 			);
 		$this->db->method('sql_freeresult');
 
-		$driver = new \vse\similartopics\driver\mssql($this->db);
+		$driver = new \vse\similartopics\driver\mssql($this->db, $this->config);
 
 		$this->assertTrue($driver->is_supported());
 		$this->assertEquals('', $driver->get_engine());
@@ -146,7 +146,7 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('sql_fetchrow')->willReturnOnConsecutiveCalls(['name' => 'topic_title'], false);
 		$this->db->method('sql_freeresult');
 
-		$this->assertTrue((new \vse\similartopics\driver\mssql($this->db))->is_fulltext('topic_title'));
+		$this->assertTrue((new \vse\similartopics\driver\mssql($this->db, $this->config))->is_fulltext('topic_title'));
 	}
 
 	public function test_mssql_driver_without_fulltext()
@@ -157,7 +157,7 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('sql_fetchrow')->willReturn(false);
 		$this->db->method('sql_freeresult');
 
-		$driver = new \vse\similartopics\driver\mssql($this->db);
+		$driver = new \vse\similartopics\driver\mssql($this->db, $this->config);
 
 		$query = $driver->get_query(1, 'test topic', 86400, 0.5);
 		$this->assertStringContainsString('LIKE', $query['WHERE']);
@@ -201,7 +201,7 @@ class database_drivers_test extends \phpbb_test_case
 			);
 		$this->db->method('sql_freeresult');
 
-		$driver = new \vse\similartopics\driver\oracle($this->db);
+		$driver = new \vse\similartopics\driver\oracle($this->db, $this->config);
 
 		$this->assertTrue($driver->is_supported());
 		$this->assertEquals('oracle', $driver->get_engine());
@@ -218,7 +218,7 @@ class database_drivers_test extends \phpbb_test_case
 	{
 		$this->db->method('sql_escape')->willReturnArgument(0);
 
-		$driver = new \vse\similartopics\driver\oracle($this->db);
+		$driver = new \vse\similartopics\driver\oracle($this->db, $this->config);
 		$query = $driver->get_query(1, 'test topic', 86400, 0.5);
 
 		$this->assertStringContainsString('SYS_EXTRACT_UTC(SYSTIMESTAMP)', $query['WHERE']);
@@ -241,7 +241,7 @@ class database_drivers_test extends \phpbb_test_case
 	{
 		$this->db->method('sql_escape')->willReturnArgument(0);
 
-		$query = (new \vse\similartopics\driver\oracle($this->db))
+		$query = (new \vse\similartopics\driver\oracle($this->db, $this->config))
 			->get_query(1, 'test topic', 0, $sensitivity);
 
 		$this->assertStringContainsString("SCORE(1) >= $expected\n", $query['WHERE']);
@@ -275,7 +275,7 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('get_sql_layer')->willReturn('sqlite3');
 		$this->db->method('sql_escape')->willReturnArgument(0);
 
-		$driver = new \vse\similartopics\driver\sqlite3($this->db);
+		$driver = new \vse\similartopics\driver\sqlite3($this->db, $this->config);
 
 		$this->assertTrue($driver->is_supported());
 		$this->assertEquals('', $driver->get_engine());
@@ -301,10 +301,10 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('sql_freeresult');
 
 		$drivers = [
-			new \vse\similartopics\driver\mssql($this->db),
+			new \vse\similartopics\driver\mssql($this->db, $this->config),
 			new \vse\similartopics\driver\postgres($this->db, $this->config),
-			new \vse\similartopics\driver\oracle($this->db),
-			new \vse\similartopics\driver\sqlite3($this->db)
+			new \vse\similartopics\driver\oracle($this->db, $this->config),
+			new \vse\similartopics\driver\sqlite3($this->db, $this->config)
 		];
 
 		foreach ($drivers as $driver)
@@ -339,10 +339,10 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('get_sql_layer')->willReturn('unsupported');
 
 		$drivers = [
-			new \vse\similartopics\driver\mssql($this->db),
+			new \vse\similartopics\driver\mssql($this->db, $this->config),
 			new \vse\similartopics\driver\postgres($this->db, $this->config),
-			new \vse\similartopics\driver\oracle($this->db),
-			new \vse\similartopics\driver\sqlite3($this->db)
+			new \vse\similartopics\driver\oracle($this->db, $this->config),
+			new \vse\similartopics\driver\sqlite3($this->db, $this->config)
 		];
 
 		foreach ($drivers as $driver)
@@ -516,7 +516,7 @@ class database_drivers_test extends \phpbb_test_case
 		);
 		$this->db->method('sql_freeresult');
 
-		$this->assertSame(array(), (new \vse\similartopics\driver\mysqli($this->db))->get_fulltext_indexes());
+		$this->assertSame(array(), (new \vse\similartopics\driver\mysqli($this->db, $this->config))->get_fulltext_indexes());
 	}
 
 	public function test_oracle_get_fulltext_indexes()
@@ -539,7 +539,7 @@ class database_drivers_test extends \phpbb_test_case
 			);
 		$this->db->method('sql_freeresult');
 
-		$driver = new \vse\similartopics\driver\oracle($this->db);
+		$driver = new \vse\similartopics\driver\oracle($this->db, $this->config);
 		$indexes = $driver->get_fulltext_indexes();
 		$this->assertIsArray($indexes);
 		$this->assertContains('topic_title', $indexes);
@@ -550,7 +550,7 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('get_sql_layer')->willReturn('sqlite3');
 		$this->db->expects($this->never())->method('sql_query');
 
-		$driver = new \vse\similartopics\driver\sqlite3($this->db);
+		$driver = new \vse\similartopics\driver\sqlite3($this->db, $this->config);
 
 		$this->assertSame(array(), $driver->get_fulltext_indexes());
 		$this->assertTrue($driver->is_fulltext());
@@ -614,7 +614,7 @@ class database_drivers_test extends \phpbb_test_case
 	{
 		$this->db->method('get_sql_layer')->willReturn('mssql');
 		$this->db->method('sql_query')->willThrowException(new \RuntimeException('Full-text unavailable'));
-		$driver = new \vse\similartopics\driver\mssql($this->db);
+		$driver = new \vse\similartopics\driver\mssql($this->db, $this->config);
 
 		$this->assertSame([], $driver->get_fulltext_indexes());
 		$driver->create_fulltext_index();
@@ -629,7 +629,7 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->expects($this->once())->method('sql_query')->with($this->stringContains('SHOW TABLE STATUS'))->willReturn(true);
 		$this->db->method('sql_fetchrow')->willReturn(['Engine' => 'InnoDB']);
 
-		$driver = new \vse\similartopics\driver\mysqli($this->db);
+		$driver = new \vse\similartopics\driver\mysqli($this->db, $this->config);
 		$this->assertSame([], $driver->get_fulltext_indexes());
 		$driver->create_fulltext_index();
 	}
@@ -688,7 +688,7 @@ class database_drivers_test extends \phpbb_test_case
 		$this->db->method('sql_fetchrow')->willReturn(['Type' => 'MyISAM']);
 		$this->db->method('sql_freeresult');
 
-		$this->assertTrue((new \vse\similartopics\driver\mysqli($this->db))->is_supported());
+		$this->assertTrue((new \vse\similartopics\driver\mysqli($this->db, $this->config))->is_supported());
 	}
 
 	public function postgres_existing_indexes_data()
@@ -863,17 +863,6 @@ class database_drivers_test extends \phpbb_test_case
 	/**
 	 * @dataProvider ownership_guard_driver_data
 	 */
-	public function test_drop_owned_index_without_config_does_nothing($driver_class)
-	{
-		$this->db->expects($this->never())->method('sql_query');
-		$class = '\\vse\\similartopics\\driver\\' . $driver_class;
-
-		$this->assertNull((new $class($this->db))->drop_owned_fulltext_index());
-	}
-
-	/**
-	 * @dataProvider ownership_guard_driver_data
-	 */
 	public function test_drop_owned_index_without_ownership_config_does_nothing($driver_class)
 	{
 		$this->db->expects($this->never())->method('sql_query');
@@ -954,15 +943,15 @@ class database_drivers_test extends \phpbb_test_case
 		switch ($driver_class)
 		{
 			case 'mysqli':
-				return new \vse\similartopics\driver\mysqli($this->db);
+				return new \vse\similartopics\driver\mysqli($this->db, $this->config);
 			case 'mssql':
-				return new \vse\similartopics\driver\mssql($this->db);
+				return new \vse\similartopics\driver\mssql($this->db, $this->config);
 			case 'postgres':
 				return new \vse\similartopics\driver\postgres($this->db, $this->config);
 			case 'oracle':
-				return new \vse\similartopics\driver\oracle($this->db);
+				return new \vse\similartopics\driver\oracle($this->db, $this->config);
 			case 'sqlite3':
-				return new \vse\similartopics\driver\sqlite3($this->db);
+				return new \vse\similartopics\driver\sqlite3($this->db, $this->config);
 		}
 		return null;
 	}

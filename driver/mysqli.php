@@ -18,7 +18,7 @@ class mysqli implements driver_interface
 	/** @var \phpbb\db\driver\driver_interface */
 	protected $db;
 
-	/** @var \phpbb\config\config|null */
+	/** @var \phpbb\config\config */
 	protected $config;
 
 	/** @var string */
@@ -28,9 +28,9 @@ class mysqli implements driver_interface
 	 * Constructor
 	 *
 	 * @param \phpbb\db\driver\driver_interface $db
-	 * @param \phpbb\config\config|null $config
+	 * @param \phpbb\config\config $config
 	 */
-	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config = null)
+	public function __construct(\phpbb\db\driver\driver_interface $db, \phpbb\config\config $config)
 	{
 		$this->db = $db;
 		$this->config = $config;
@@ -193,7 +193,7 @@ class mysqli implements driver_interface
 		$sql = 'ALTER TABLE ' . $this->quote_identifier($table) .
 			' ADD FULLTEXT INDEX ' . $this->quote_identifier($index_name) .
 			' (' . $this->quote_identifier($column) . ')';
-		if ($this->db->sql_query($sql) !== false && $this->config !== null)
+		if ($this->db->sql_query($sql) !== false)
 		{
 			$this->config->set(self::OWNED_INDEX_CONFIG, $index_name);
 		}
@@ -204,7 +204,7 @@ class mysqli implements driver_interface
 	 */
 	public function drop_owned_fulltext_index($column = 'topic_title', $table = TOPICS_TABLE)
 	{
-		if ($this->config === null || !$this->config->offsetExists(self::OWNED_INDEX_CONFIG))
+		if (!$this->config->offsetExists(self::OWNED_INDEX_CONFIG))
 		{
 			return;
 		}
